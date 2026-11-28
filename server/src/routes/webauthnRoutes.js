@@ -16,6 +16,30 @@ const RP_ID = process.env.RP_ID || "localhost";
 const ORIGIN = process.env.EXPECTED_ORIGIN || "http://localhost:5174";
 const JWT_SECRET = process.env.JWT_SECRET || "accessable-super-secure-jwt-key-2026";
 
+/**
+ * Derives RP_ID and ORIGIN dynamically from request headers if running
+ * on cloud hosting (e.g. accessable-pwa.onrender.com) without static env override.
+ */
+function getRpConfig(req) {
+  const originHeader = req.headers.origin || req.headers.referer || "";
+  let detectedHost = RP_ID;
+  let detectedOrigin = ORIGIN;
+
+  if (originHeader) {
+    try {
+      const u = new URL(originHeader);
+      detectedHost = u.hostname;
+      detectedOrigin = u.origin;
+    } catch {}
+  }
+
+  return {
+    rpName: RP_NAME,
+    rpId: process.env.RP_ID || detectedHost,
+    origin: process.env.EXPECTED_ORIGIN || detectedOrigin
+  };
+}
+
 // Challenge store with 5-minute TTL
 const challenges = new Map();
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -37,6 +61,7 @@ function getChallenge(key) {
 // 1. Passkey registration options
 router.post("/webauthn/register/options", async (req, res) => {
   try {
+    const cfg = getRpConfig(req);
     const c = one(
       "SELECT * FROM customers WHERE activation_token = ? AND (deleted_at IS NULL)",
       [req.body.token]
@@ -48,8 +73,8 @@ router.post("/webauthn/register/options", async (req, res) => {
       .map(x => ({ id: x.credential_id, type: "public-key" }));
 
     const options = await generateRegistrationOptions({
-      rpName: RP_NAME,
-      rpID: RP_ID,
+      rpName: cfg.rpName,
+      rpID: cfg.rpId,
       userName: c.account_number,
       userDisplayName: c.name,
       userID: new TextEncoder().encode(c.id),
@@ -73,6 +98,7 @@ router.post("/webauthn/register/options", async (req, res) => {
 // 2. Passkey registration verification
 router.post("/webauthn/register/verify", async (req, res) => {
   try {
+    const cfg = getRpConfig(req);
     const c = one(
       "SELECT * FROM customers WHERE activation_token = ? AND (deleted_at IS NULL)",
       [req.body.token]
@@ -88,8 +114,8 @@ router.post("/webauthn/register/verify", async (req, res) => {
     const verification = await verifyRegistrationResponse({
       response: req.body.response,
       expectedChallenge,
-      expectedOrigin: ORIGIN,
-      expectedRPID: RP_ID,
+      expectedOrigin: cfg.origin,
+      expectedRPID: cfg.rpId,
       requireUserVerification: true
     });
 
@@ -151,6 +177,7 @@ router.post("/webauthn/register/verify", async (req, res) => {
 // 3. Passkey auth options
 router.post("/webauthn/auth/options", async (req, res) => {
   try {
+    const cfg = getRpConfig(req);
     const c = one(
       "SELECT * FROM customers WHERE activation_token = ? AND (deleted_at IS NULL)",
       [req.body.token]
@@ -164,7 +191,7 @@ router.post("/webauthn/auth/options", async (req, res) => {
     }
 
     const options = await generateAuthenticationOptions({
-      rpID: RP_ID,
+      rpID: cfg.rpId,
       allowCredentials: credentials.map(k => ({
         id: k.credential_id,
         type: "public-key",
@@ -184,6 +211,7 @@ router.post("/webauthn/auth/options", async (req, res) => {
 // 4. Passkey auth verify
 router.post("/webauthn/auth/verify", async (req, res) => {
   try {
+    const cfg = getRpConfig(req);
     const c = one(
       "SELECT * FROM customers WHERE activation_token = ? AND (deleted_at IS NULL)",
       [req.body.token]
@@ -202,8 +230,8 @@ router.post("/webauthn/auth/verify", async (req, res) => {
     const verification = await verifyAuthenticationResponse({
       response: req.body.response,
       expectedChallenge,
-      expectedOrigin: ORIGIN,
-      expectedRPID: RP_ID,
+      expectedOrigin: cfg.origin,
+      expectedRPID: cfg.rpId,
       credential: {
         id: stored.credential_id,
         publicKey: Buffer.from(stored.public_key, "base64"),

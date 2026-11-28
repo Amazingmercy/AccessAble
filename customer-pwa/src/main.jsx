@@ -183,7 +183,7 @@ function App() {
       await enterApp(result);
     } catch (e) {
       console.warn('Biometric auth error:', e);
-      speak(e.message || 'Biometric authentication was not completed. You can try again or use device verification.', false);
+      speak('No passkey was found on this device. You can tap Device authentication fallback to sign in, or set up a passkey on this phone.', false);
     } finally {
       setBusy(false);
     }
@@ -798,6 +798,17 @@ function App() {
             </button>
             <button className="secondary large" disabled={busy} onClick={fallbackAuth}>
               Device authentication fallback
+            </button>
+            <button
+              className="secondary large"
+              style={{ marginTop: 8 }}
+              disabled={busy}
+              onClick={() => {
+                setPhase('enroll');
+                setMessage("Let's securely register a passkey for this phone.");
+              }}
+            >
+              Set up passkey on this device
             </button>
             <small className="muted-note">Protected by platform passkey verification.</small>
           </section>
