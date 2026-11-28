@@ -38,6 +38,7 @@ body{margin:0;min-width:320px;overflow-x:hidden}
   overflow-x: hidden;
 }
 
+/* Header & Navigation */
 .customer-header{
   min-height: 72px;
   display: flex;
@@ -60,8 +61,29 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 .logo b,.logo small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .logo b{font:800 16px Manrope;letter-spacing:-.4px}
 .logo small{font-size:10px;color:#8792a6;margin-top:2px}
+
 .header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .secure-label{font-size:11px;color:#31936f;display:flex;align-items:center;gap:5px;font-weight:700;white-space:nowrap}
+
+.header-logout-btn{
+  border: 1px solid #fee2e2;
+  background: #fff5f5;
+  color: #dc2626;
+  border-radius: 10px;
+  padding: 8px 12px;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+.header-logout-btn:hover{background:#fee2e2;border-color:#fca5a5}
+.header-logout-btn:active{transform:scale(0.97)}
+
 .sound-btn{
   border: 1px solid #e5e9f1;
   background: #fff;
@@ -80,9 +102,10 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 .sound-btn:hover{background:#f8fafc}
 .sound-btn:active{transform:scale(0.97)}
 
+/* Main Viewport Container */
 .customer-main{
   width: min(100% - 32px, 680px);
-  margin: 36px auto;
+  margin: 30px auto;
   padding: 0 8px;
   flex: 1;
   display: flex;
@@ -90,6 +113,7 @@ body{margin:0;min-width:320px;overflow-x:hidden}
   justify-content: center;
 }
 
+/* Auth Cards */
 .auth-card,.welcome-card{
   width: 100%;
   max-width: 480px;
@@ -169,27 +193,78 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 .welcome-card h1{font-size:36px;line-height:1.15}
 .welcome-card h1 em{font-style:normal;color:#655bd7}
 
+/* Voice Layout & Home View */
 .voice-layout{width:100%;max-width:680px;margin:0 auto}
-.voice-topline{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px;flex-wrap:wrap}
-.voice-topline h1{font:800 24px Manrope;margin:4px 0;letter-spacing:-.6px}
-.voice-topline p{margin:0;color:#8590a2;font-size:13px}
-.logout{
-  border: 1px solid #e4e8f0;
-  background: #fff;
-  color: #6f7b8f;
-  border-radius: 10px;
-  padding: 9px 14px;
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.logout:hover{background:#f8fafc}
 
+/* Account Banner (Greets customer and displays live balance) */
+.account-banner{
+  background: #ffffff;
+  border: 1px solid #e8ecf4;
+  border-radius: 20px;
+  padding: 22px 24px;
+  box-shadow: 0 10px 30px #24365a08;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.account-greeting{min-width:0}
+.account-greeting h1{
+  font: 800 24px Manrope;
+  letter-spacing: -0.6px;
+  margin: 4px 0 6px;
+  color: #192744;
+}
+.account-meta{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
+  flex-wrap: wrap;
+}
+.account-num{
+  font-family: 'DM Sans', monospace;
+  font-weight: 600;
+  background: #f1f5f9;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: #334155;
+}
+.account-badge{
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #16a34a;
+  background: #dcfce7;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.account-balance-card{
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px 18px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.balance-label{
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #64748b;
+  margin-bottom: 3px;
+}
+.balance-value{
+  font: 800 22px Manrope;
+  color: #0f172a;
+  letter-spacing: -0.5px;
+}
+
+/* Assistant Card */
 .assistant-card{
   background: #fff;
   border: 1px solid #e7ebf3;
@@ -224,11 +299,25 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 .mic-button:active{transform:scale(0.97)}
 .mic-button svg{width:18px;height:18px}
 
+/* Quick Actions Section */
+.quick-actions-section{
+  margin-top: 18px;
+}
+.section-header{
+  margin-bottom: 10px;
+  padding: 0 4px;
+}
+.section-title{
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  color: #64748b;
+  text-transform: uppercase;
+}
 .quick-actions{
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
-  margin-top: 16px;
 }
 .quick-actions button{
   background: #fff;
@@ -251,8 +340,9 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 .quick-actions svg{width:20px;height:20px;flex-shrink:0}
 .quick-actions span{font-size:11px;color:#58657b;font-weight:700;line-height:1.3;text-align:center;word-break:break-word}
 
+/* Conversation Log */
 .conversation{
-  margin-top: 16px;
+  margin-top: 18px;
   background: #fff;
   border: 1px solid #e8ecf3;
   border-radius: 16px;
@@ -272,8 +362,9 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 .bubble.you{margin-left:auto;background:#f0efff;color:#4d48a5;border-bottom-right-radius:4px}
 .bubble.app{background:#f5f7fb;color:#526078;border-bottom-left-radius:4px}
 
+/* Manual Input Field */
 .manual-input{
-  margin-top: 16px;
+  margin-top: 18px;
   background: #fff;
   border: 1px solid #e8ecf3;
   border-radius: 14px;
@@ -293,8 +384,9 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 .manual-input input:focus{border-color:#6258d9;outline:none}
 .manual-input button{min-width:48px;padding:0 16px}
 
+/* Receipt Card */
 .receipt-card{
-  margin-top: 16px;
+  margin-top: 18px;
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 16px;
@@ -319,6 +411,7 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 .privacy-note{display:flex;align-items:center;justify-content:center;gap:7px;color:#8995a8;font-size:10px;margin-top:20px;text-align:center;padding:0 8px}
 .privacy-note svg{color:#329a73;flex-shrink:0}
 
+/* Footer */
 .customer-footer{
   border-top: 1px solid #e9edf5;
   padding: 16px 20px max(20px, env(safe-area-inset-bottom, 0px));
@@ -361,7 +454,9 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 .customer-app.high-contrast .conversation,
 .customer-app.high-contrast .manual-input,
 .customer-app.high-contrast .receipt-card,
-.customer-app.high-contrast .info-box {
+.customer-app.high-contrast .info-box,
+.customer-app.high-contrast .account-banner,
+.customer-app.high-contrast .account-balance-card {
   background: #13102b !important;
   color: #f1f0fb !important;
   border: 2px solid #a78bfa !important;
@@ -372,15 +467,27 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 .customer-app.high-contrast strong,
 .customer-app.high-contrast .listening-state,
 .customer-app.high-contrast .eyebrow,
-.customer-app.high-contrast .receipt-title {
+.customer-app.high-contrast .receipt-title,
+.customer-app.high-contrast .balance-value {
   color: #c4b5fd !important;
 }
 .customer-app.high-contrast p,
 .customer-app.high-contrast span,
 .customer-app.high-contrast small,
 .customer-app.high-contrast label,
-.customer-app.high-contrast .hint {
+.customer-app.high-contrast .hint,
+.customer-app.high-contrast .balance-label {
   color: #f1f0fb !important;
+}
+.customer-app.high-contrast .account-num {
+  background: #1e1a3d !important;
+  color: #c4b5fd !important;
+  border: 1px solid #a78bfa !important;
+}
+.customer-app.high-contrast .account-badge {
+  background: #064e3b !important;
+  color: #6ee7b7 !important;
+  border: 1px solid #10b981 !important;
 }
 .customer-app.high-contrast .primary {
   background: #7c3aed !important;
@@ -392,16 +499,22 @@ body{margin:0;min-width:320px;overflow-x:hidden}
   background: #6d28d9 !important;
 }
 .customer-app.high-contrast .secondary,
-.customer-app.high-contrast .sound-btn,
-.customer-app.high-contrast .logout {
+.customer-app.high-contrast .sound-btn {
   background: #1e1a3d !important;
   color: #c4b5fd !important;
   border: 2px solid #a78bfa !important;
 }
 .customer-app.high-contrast .secondary:hover,
-.customer-app.high-contrast .sound-btn:hover,
-.customer-app.high-contrast .logout:hover {
+.customer-app.high-contrast .sound-btn:hover {
   background: #2b2556 !important;
+}
+.customer-app.high-contrast .header-logout-btn {
+  background: #2e0813 !important;
+  color: #fca5a5 !important;
+  border: 2px solid #f87171 !important;
+}
+.customer-app.high-contrast .header-logout-btn:hover {
+  background: #450a18 !important;
 }
 .customer-app.high-contrast .mic-button {
   background: #7c3aed !important;
@@ -443,12 +556,26 @@ body{margin:0;min-width:320px;overflow-x:hidden}
   }
   .customer-main {
     width: 100%;
-    margin: 20px auto;
+    margin: 18px auto;
     padding: 0 16px;
   }
   .auth-card, .welcome-card {
     padding: 30px 20px;
     border-radius: 20px;
+  }
+  .account-banner {
+    padding: 18px 18px;
+    border-radius: 18px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .account-balance-card {
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
   }
   .welcome-card h1 {
     font-size: 32px;
@@ -490,7 +617,12 @@ body{margin:0;min-width:320px;overflow-x:hidden}
     gap: 6px;
   }
   .secure-label {
-    display: none; /* Hide label text on compact mobile to give priority to touch controls */
+    display: none;
+  }
+  .header-logout-btn {
+    padding: 7px 10px;
+    font-size: 11px;
+    min-height: 38px;
   }
   .sound-btn {
     width: 38px;
@@ -501,7 +633,7 @@ body{margin:0;min-width:320px;overflow-x:hidden}
   }
   .customer-main {
     padding: 0 12px;
-    margin: 16px auto;
+    margin: 14px auto;
   }
   .auth-card, .welcome-card {
     padding: 24px 16px;
@@ -527,11 +659,11 @@ body{margin:0;min-width:320px;overflow-x:hidden}
     padding: 12px 16px;
     font-size: 13px;
   }
-  .voice-topline {
-    margin-bottom: 14px;
+  .account-greeting h1 {
+    font-size: 20px;
   }
-  .voice-topline h1 {
-    font-size: 21px;
+  .balance-value {
+    font-size: 19px;
   }
   .assistant-card {
     padding: 20px 14px 18px;
@@ -571,7 +703,7 @@ body{margin:0;min-width:320px;overflow-x:hidden}
     padding: 12px;
   }
   .manual-input input {
-    font-size: 16px !important; /* Prevents auto-zoom in mobile Safari */
+    font-size: 16px !important;
     padding: 10px 12px;
   }
 }
@@ -580,6 +712,9 @@ body{margin:0;min-width:320px;overflow-x:hidden}
 @media (max-width: 360px) {
   .customer-header {
     padding: max(6px, env(safe-area-inset-top, 0px)) 8px 6px;
+  }
+  .header-logout-btn .logout-text {
+    display: none; /* Icon-only on very narrow screen */
   }
   .sound-btn {
     width: 34px;

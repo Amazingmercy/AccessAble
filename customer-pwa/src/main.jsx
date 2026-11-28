@@ -37,6 +37,7 @@ function App() {
   const [screenReaderActive, setScreenReaderActive] = useState(true);
   const [interactionMode, setInteractionMode] = useState('voice_first');
 
+  const [hasPasskey, setHasPasskey] = useState(false);
   const [history, setHistory] = useState([]);
   const [balance, setBalance] = useState(null);
   const [beneficiaries, setBeneficiaries] = useState([]);
@@ -129,11 +130,17 @@ function App() {
         const d = await api('/api/activate/' + activationToken);
         setCustomer(d.customer);
         applyPreferences(d.accessibilityPreferences);
+        const enrolled = Boolean(d.hasPasskey);
+        setHasPasskey(enrolled);
 
         const firstName = d.customer.name.split(' ')[0];
-        if (d.hasPasskey) {
+        if (enrolled) {
           setPhase('authenticate');
           setMessage(`Welcome back, ${firstName}. Please verify your identity using your device biometric or screen lock to continue.`);
+          // If device is already set up, immediately trigger the biometric fingerprint prompt
+          setTimeout(() => {
+            authenticate(activationToken);
+          }, 350);
         } else {
           setPhase('enroll');
           setMessage(`Welcome to AccessAble Banking, ${firstName}. Let's securely register this phone with a passkey for instant biometric sign-in.`);
@@ -158,48 +165,35 @@ function App() {
         method: 'POST',
         body: JSON.stringify({ token: activationToken, response })
       });
+      setHasPasskey(true);
       await enterApp(result);
     } catch (e) {
       console.warn('Biometric registration error:', e);
-      speak(e.message || 'Biometric registration was not completed. You can try again or use platform verification.', false);
+      speak(e.message || 'Biometric registration was not completed. Please try again.', false);
     } finally {
       setBusy(false);
     }
   }
 
   // Biometric authentication (WebAuthn passkey)
-  async function authenticate() {
+  async function authenticate(tok) {
+    const tokenToUse = (typeof tok === 'string' && tok) ? tok : activationToken;
+    if (!tokenToUse) return;
     try {
       setBusy(true);
       const options = await api('/api/webauthn/auth/options', {
         method: 'POST',
-        body: JSON.stringify({ token: activationToken })
+        body: JSON.stringify({ token: tokenToUse })
       });
       const response = await startAuthentication({ optionsJSON: options });
       const result = await api('/api/webauthn/auth/verify', {
         method: 'POST',
-        body: JSON.stringify({ token: activationToken, response })
+        body: JSON.stringify({ token: tokenToUse, response })
       });
       await enterApp(result);
     } catch (e) {
       console.warn('Biometric auth error:', e);
-      speak('No passkey was found on this device. You can tap Device authentication fallback to sign in, or set up a passkey on this phone.', false);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // Fallback platform authentication for unsupported/desktop browsers
-  async function fallbackAuth() {
-    try {
-      setBusy(true);
-      const result = await api('/api/auth/fallback', {
-        method: 'POST',
-        body: JSON.stringify({ token: activationToken })
-      });
-      await enterApp(result);
-    } catch (e) {
-      speak(e.message || 'Authentication failed. Please check your activation link.', false);
+      speak('Biometric verification was not completed. Tap Verify with this device to try again.', false);
     } finally {
       setBusy(false);
     }
@@ -705,9 +699,21 @@ function App() {
           </div>
         </div>
         <div className="header-actions">
-          <span className="secure-label">
-            <ShieldCheck size={14} /> Secure access
-          </span>
+          {session ? (
+            <button
+              className="header-logout-btn"
+              onClick={logout}
+              aria-label="Sign out of banking session"
+              title="Sign out"
+            >
+              <LogOut size={15} />
+              <span className="logout-text">Sign out</span>
+            </button>
+          ) : (
+            <span className="secure-label">
+              <ShieldCheck size={14} /> Secure access
+            </span>
+          )}
 
           <button
             className="sound-btn"
@@ -781,10 +787,7 @@ function App() {
               {busy ? <LoaderCircle className="spin" /> : <ShieldCheck />}
               Register this phone with passkey
             </button>
-            <button className="secondary large" disabled={busy} onClick={fallbackAuth}>
-              Continue with device verification
-            </button>
-            <small className="muted-note">This is a demonstration environment with simulated balances.</small>
+            <small className="muted-note">Protected by platform passkey verification.</small>
           </section>
         ) : phase === 'authenticate' ? (
           <section className="auth-card">
@@ -796,45 +799,48 @@ function App() {
               {busy ? <LoaderCircle className="spin" /> : <ShieldCheck />}
               Verify with this device
             </button>
-            <button className="secondary large" disabled={busy} onClick={fallbackAuth}>
-              Device authentication fallback
-            </button>
-            <button
-              className="secondary large"
-              style={{ marginTop: 8 }}
-              disabled={busy}
-              onClick={() => {
-                setPhase('enroll');
-                setMessage("Let's securely register a passkey for this phone.");
-              }}
-            >
-              Set up passkey on this device
-            </button>
+            {!hasPasskey && (
+              <button
+                className="secondary large"
+                style={{ marginTop: 10 }}
+                disabled={busy}
+                onClick={() => {
+                  setPhase('enroll');
+                  setMessage("Let's securely register a passkey for this phone.");
+                }}
+              >
+                Set up passkey on this device
+              </button>
+            )}
             <small className="muted-note">Protected by platform passkey verification.</small>
           </section>
         ) : (
           <section className="voice-layout">
-            <div className="voice-topline">
-              <div>
+            <div className="account-banner" role="region" aria-label="Account overview">
+              <div className="account-greeting">
                 <span className="eyebrow">PERSONAL BANKING ASSISTANT</span>
-                <h1>Hello, {customer?.name?.split(' ')[0]}.</h1>
-                <p>Your accessible banking is ready. Speak or tap below.</p>
+                <h1>Hello, {customer?.name?.split(' ')[0] || 'Customer'}</h1>
+                <p className="account-meta">
+                  <span className="account-num">Account: {customer?.account_number || '••••••••••'}</span>
+                  <span className="account-badge">Active</span>
+                </p>
               </div>
-              <button className="logout" onClick={logout}>
-                <LogOut size={15} /> Sign out
-              </button>
+              <div className="account-balance-card" aria-label={`Available balance: ${balance !== null ? fmt(balance) : 'loading'}`}>
+                <span className="balance-label">AVAILABLE BALANCE</span>
+                <div className="balance-value">{balance !== null ? fmt(balance) : '₦--.--'}</div>
+              </div>
             </div>
 
             <div className="assistant-card">
-              <div className={`voice-orb ${listening ? 'listening' : ''}`}>
+              <div className={`voice-orb ${listening ? 'listening' : ''}`} aria-hidden="true">
                 <div className="orb-core">
-                  <Volume2 size={31} />
+                  <Volume2 size={32} />
                 </div>
               </div>
-              <span className="listening-state">{listening ? 'LISTENING' : 'ACCESSABLE ASSISTANT'}</span>
-              <h2>{message}</h2>
+              <span className="listening-state">{listening ? 'LISTENING TO YOU…' : 'VOICE ASSISTANT READY'}</span>
+              <h2 className="assistant-message">{message}</h2>
               <p className="hint">
-                {listening ? 'Speak naturally. I am listening…' : 'Tap the microphone or say a request at any time.'}
+                {listening ? 'Speak naturally. I am listening…' : 'Tap the microphone or choose an action below.'}
               </p>
               <button
                 className={`mic-button ${listening ? 'active' : ''}`}
