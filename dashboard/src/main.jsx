@@ -5,7 +5,7 @@ import {
   Copy, ExternalLink, ShieldCheck, Wallet, Activity, ArrowUpRight, ArrowDownLeft,
   Menu, X, CheckCircle2, AlertCircle, Link2, Eye, Edit3, Trash2, UserX, UserCheck,
   RefreshCw, Sliders, UserPlus, Check, HelpCircle, Cpu, Radio, ShieldAlert, KeyRound,
-  Lock, RotateCcw
+  Lock, RotateCcw, FileText
 } from 'lucide-react';
 import './style.css';
 
@@ -19,15 +19,18 @@ const money = n => new Intl.NumberFormat('en-NG', {
 }).format(Number(n || 0) / 100);
 
 function App() {
-  const [page, setPage] = useState('Overview'); // Overview, Customers, NFC access, Transactions, Settings
+  const [page, setPage] = useState('Overview'); // Overview, Customers, NFC access, Transactions, Audit Logs, Settings
+  const [staffKey, setStaffKey] = useState(() => sessionStorage.getItem('accessable_staff_key') || 'demo-staff');
   const [summary, setSummary] = useState(null);
   const [customers, setCustomers] = useState([]);
   const [transactions, setTransactions] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
   const [securitySettings, setSecuritySettings] = useState(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [txQuery, setTxQuery] = useState('');
   const [nfcQuery, setNfcQuery] = useState('');
+  const [auditQuery, setAuditQuery] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
   const [notice, setNotice] = useState(null); // { text: string, type: 'success' | 'warning' | 'error' }
 
@@ -89,19 +92,33 @@ function App() {
   const [newBen, setNewBen] = useState({ nickname: '', accountHolderName: '', accountNumber: '', bankName: 'Access Bank' });
   const [showAddBen, setShowAddBen] = useState(false);
 
+  // Authenticated fetch wrapper for bank staff operations
+  const staffFetch = (path, opts = {}) => {
+    return fetch(API + path, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-staff-key': staffKey,
+        ...(opts.headers || {})
+      }
+    });
+  };
+
   async function load() {
     setBusy(true);
     try {
-      const [sRes, cRes, tRes, secRes] = await Promise.all([
-        fetch(API + '/api/dashboard/summary').then(r => r.json()),
-        fetch(API + '/api/customers').then(r => r.json()),
-        fetch(API + '/api/dashboard/transactions').then(r => r.json()),
-        fetch(API + '/api/dashboard/security-settings').then(r => r.json()).catch(() => null)
+      const [sRes, cRes, tRes, secRes, aRes] = await Promise.all([
+        staffFetch('/api/dashboard/summary').then(r => r.json()),
+        staffFetch('/api/customers').then(r => r.json()),
+        staffFetch('/api/dashboard/transactions').then(r => r.json()),
+        staffFetch('/api/dashboard/security-settings').then(r => r.json()).catch(() => null),
+        staffFetch('/api/dashboard/audit-logs').then(r => r.json()).catch(() => [])
       ]);
       setSummary(sRes);
       const custList = Array.isArray(cRes) ? cRes : [];
       setCustomers(custList);
       setTransactions(Array.isArray(tRes) ? tRes : []);
+      if (Array.isArray(aRes)) setAuditLogs(aRes);
       if (secRes) setSecuritySettings(secRes);
       if (custList.length > 0 && !selectedNfcCustomer) {
         setSelectedNfcCustomer(custList[0]);
@@ -140,7 +157,7 @@ function App() {
     setCustomerModalTab('overview');
     setShowAddBen(false);
     try {
-      const res = await fetch(`${API}/api/customers/${c.id}`);
+      const res = await staffFetch(`/api/customers/${c.id}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setSelectedCustomerData(data);
@@ -161,7 +178,7 @@ function App() {
   async function refreshSelectedCustomer() {
     if (!selectedCustomerId) return;
     try {
-      const res = await fetch(`${API}/api/customers/${selectedCustomerId}`);
+      const res = await staffFetch(`/api/customers/${selectedCustomerId}`);
       const data = await res.json();
       if (res.ok) {
         setSelectedCustomerData(data);
@@ -177,9 +194,8 @@ function App() {
         balance: Number(newCustomer.balance || 0),
         beneficiaries: newCustomer.beneficiaries.filter(b => b.nickname.trim() && b.accountNumber.trim())
       };
-      const r = await fetch(API + '/api/customers', {
+      const r = await staffFetch('/api/customers', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
       const d = await r.json();
@@ -196,9 +212,8 @@ function App() {
   async function handleUpdateCustomer(e) {
     e.preventDefault();
     try {
-      const r = await fetch(`${API}/api/customers/${selectedCustomerId}`, {
+      const r = await staffFetch(`/api/customers/${selectedCustomerId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editFormData)
       });
       const d = await r.json();
@@ -214,9 +229,8 @@ function App() {
   async function handleUpdatePreferences(e) {
     e.preventDefault();
     try {
-      const r = await fetch(`${API}/api/customers/${selectedCustomerId}/preferences`, {
+      const r = await staffFetch(`/api/customers/${selectedCustomerId}/preferences`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editPrefsData)
       });
       const d = await r.json();
@@ -241,9 +255,8 @@ function App() {
       danger: isDeactivating,
       onConfirm: async () => {
         try {
-          const r = await fetch(`${API}/api/customers/${customer.id}/status`, {
+          const r = await staffFetch(`/api/customers/${customer.id}/status`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status: nextStatus })
           });
           const d = await r.json();
@@ -258,12 +271,32 @@ function App() {
     });
   }
 
+  function promptSoftDelete(customer) {
+    setConfirmDialog({
+      open: true,
+      title: `Soft-delete ${customer.name}?`,
+      message: `Soft-deleting safely deactivates the customer profile while preserving all historical transactions, balances, and audit records in accordance with financial institution compliance.`,
+      danger: true,
+      onConfirm: async () => {
+        try {
+          const r = await staffFetch(`/api/customers/${customer.id}`, { method: 'DELETE' });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error);
+          notify(`Customer ${customer.name} soft-deleted. Records preserved.`, 'success');
+          setManageModal(false);
+          await load();
+        } catch (e) {
+          notify(e.message, 'error');
+        }
+      }
+    });
+  }
+
   async function handleAddBeneficiary(e) {
     e.preventDefault();
     try {
-      const r = await fetch(`${API}/api/customers/${selectedCustomerId}/beneficiaries`, {
+      const r = await staffFetch(`/api/customers/${selectedCustomerId}/beneficiaries`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newBen)
       });
       const d = await r.json();
@@ -286,7 +319,7 @@ function App() {
       danger: true,
       onConfirm: async () => {
         try {
-          const r = await fetch(`${API}/api/customers/${selectedCustomerId}/beneficiaries/${ben.id}`, {
+          const r = await staffFetch(`/api/customers/${selectedCustomerId}/beneficiaries/${ben.id}`, {
             method: 'DELETE'
           });
           const d = await r.json();
@@ -304,10 +337,10 @@ function App() {
   async function handleRegenerateToken(customerId) {
     const id = customerId || selectedCustomerId;
     try {
-      const r = await fetch(`${API}/api/customers/${id}/regenerate-token`, { method: 'POST' });
+      const r = await staffFetch(`/api/customers/${id}/regenerate-token`, { method: 'POST' });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
-      notify('New NFC activation token generated.', 'success');
+      notify('New NFC activation token generated. Previous token revoked.', 'success');
       await refreshSelectedCustomer();
       await load();
     } catch (e) {
@@ -351,7 +384,28 @@ function App() {
       danger: false,
       onConfirm: async () => {
         try {
-          const r = await fetch(API + '/api/dashboard/reset-demo', { method: 'POST' });
+          const r = await staffFetch('/api/dashboard/reset-demo', { method: 'POST' });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error);
+          notify(d.message, 'success');
+          await load();
+        } catch (e) {
+          notify(e.message, 'error');
+        }
+      }
+    });
+  }
+
+  // Clear all transaction data
+  function promptClearTransactions() {
+    setConfirmDialog({
+      open: true,
+      title: 'Clear All Transaction Records?',
+      message: 'This will purge all transaction history records from the database. Customer balances and profiles will remain intact.',
+      danger: true,
+      onConfirm: async () => {
+        try {
+          const r = await staffFetch('/api/dashboard/clear-transactions', { method: 'POST' });
           const d = await r.json();
           if (!r.ok) throw new Error(d.error);
           notify(d.message, 'success');
@@ -369,11 +423,18 @@ function App() {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  const filteredAudit = useMemo(() => {
+    return auditLogs.filter(l =>
+      (l.action + ' ' + l.actorType + ' ' + l.actorId + ' ' + JSON.stringify(l.details || '')).toLowerCase().includes(auditQuery.toLowerCase())
+    );
+  }, [auditLogs, auditQuery]);
+
   const nav = [
     ['Overview', LayoutDashboard],
     ['Customers', Users],
     ['NFC access', Contact],
     ['Transactions', ArrowLeftRight],
+    ['Audit Logs', FileText],
     ['Settings', Settings]
   ];
 
@@ -467,6 +528,8 @@ function App() {
                   ? 'NFC card hardware provisioning station and physical tag programmer.'
                   : page === 'Transactions'
                   ? 'Review simulated customer banking activity and transaction records.'
+                  : page === 'Audit Logs'
+                  ? 'Tamper-evident audit trail of bank staff operations and customer security events.'
                   : 'Prototype security parameters, WebAuthn relying party configuration, and demo safeguards.'}
               </p>
             </div>
@@ -731,7 +794,6 @@ function App() {
                         <tr key={c.id}>
                           <td>
                             <div className="customer-cell">
-                              <div className="customer-avatar">{c.name.split(' ').map(x => x[0]).slice(0, 2).join('')}</div>
                               <div>
                                 <b>{c.name}</b>
                                 <small>{c.phone || c.email}</small>
@@ -850,6 +912,65 @@ function App() {
             </div>
           )}
 
+          {/* PAGE: AUDIT LOGS */}
+          {page === 'Audit Logs' && (
+            <div className="panel">
+              <div className="panel-head directory-head">
+                <div>
+                  <h2>Compliance & Security Audit Trail</h2>
+                  <p>{filteredAudit.length} tamper-evident operational and financial audit logs recorded</p>
+                </div>
+                <div className="searchbox">
+                  <Search size={17} />
+                  <input
+                    placeholder="Search action, actor, or details"
+                    value={auditQuery}
+                    onChange={e => setAuditQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>TIMESTAMP</th>
+                      <th>ACTION</th>
+                      <th>ACTOR TYPE</th>
+                      <th>ACTOR ID</th>
+                      <th>DETAILS</th>
+                      <th>IP ADDRESS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredAudit.map(log => (
+                      <tr key={log.id}>
+                        <td>{new Date(log.createdAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                        <td>
+                          <span className="badge info" style={{ fontFamily: 'monospace' }}>
+                            {log.action}
+                          </span>
+                        </td>
+                        <td><b style={{ textTransform: 'capitalize' }}>{log.actorType}</b></td>
+                        <td className="mono">{log.actorId}</td>
+                        <td style={{ maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11 }}>
+                          {typeof log.details === 'object' ? JSON.stringify(log.details) : log.details || '—'}
+                        </td>
+                        <td className="mono">{log.ipAddress || '127.0.0.1'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!filteredAudit.length && (
+                  <div className="empty-state">
+                    <FileText size={28} />
+                    <b>No audit logs recorded yet</b>
+                    <p>Actions performed by staff or customer voice sessions will appear here.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* PAGE: PROTOTYPE SECURITY & SETTINGS */}
           {page === 'Settings' && (
             <div>
@@ -898,8 +1019,30 @@ function App() {
                     <strong>₦200,000.00 / txn</strong>
                   </div>
                   <div className="setting-item">
-                    <span>Staff Authentication</span>
-                    <strong style={{ color: '#16a34a' }}>Key Protected (demo-staff)</strong>
+                    <span>Staff Authentication Key</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <input
+                        type="password"
+                        value={staffKey}
+                        onChange={e => {
+                          setStaffKey(e.target.value);
+                          sessionStorage.setItem('accessable_staff_key', e.target.value);
+                        }}
+                        style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 11, width: 130 }}
+                        placeholder="Staff API Key"
+                      />
+                      <button
+                        className="text-btn"
+                        style={{ fontSize: 11 }}
+                        onClick={() => {
+                          setStaffKey('demo-staff');
+                          sessionStorage.setItem('accessable_staff_key', 'demo-staff');
+                          notify('Staff key set to demo-staff.', 'success');
+                        }}
+                      >
+                        Reset default
+                      </button>
+                    </div>
                   </div>
                   <div className="setting-item">
                     <span>Spoken PIN Policy</span>
@@ -922,9 +1065,14 @@ function App() {
                 <p style={{ fontSize: 12, color: '#64748b', lineHeight: 1.6, margin: '0 0 16px' }}>
                   During testing, transactions reduce demo balances. You can reset demo balances back to starting amounts (₦85,000 for Emeka and ₦125,000 for John) and reactivate their profiles at any time.
                 </p>
-                <button className="secondary-btn" onClick={promptResetDemo}>
-                  <RotateCcw size={15} /> Reset demo balances & statuses
-                </button>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <button className="secondary-btn" onClick={promptResetDemo}>
+                    <RotateCcw size={15} /> Reset demo balances & statuses
+                  </button>
+                  <button className="danger-btn" style={{ padding: '9px 15px' }} onClick={promptClearTransactions}>
+                    <Trash2 size={15} /> Clear all transaction records
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1320,13 +1468,21 @@ function App() {
                   </div>
 
                   <div className="section-heading" style={{ marginTop: 24 }}>Account Lifecycle Actions</div>
-                  <div style={{ display: 'flex', gap: 10 }}>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     <button
                       className={selectedCustomerData.customer.status === 'active' ? 'danger-btn' : 'primary-btn'}
                       onClick={() => promptToggleStatus(selectedCustomerData.customer)}
                     >
                       {selectedCustomerData.customer.status === 'active' ? <UserX size={15} /> : <UserCheck size={15} />}
                       {selectedCustomerData.customer.status === 'active' ? 'Deactivate customer account' : 'Reactivate customer account'}
+                    </button>
+                    <button
+                      className="danger-btn"
+                      style={{ background: '#7f1d1d', borderColor: '#991b1b', color: '#fff' }}
+                      onClick={() => promptSoftDelete(selectedCustomerData.customer)}
+                      title="Deactivate customer and soft-delete profile while preserving financial ledger"
+                    >
+                      <Trash2 size={15} /> Soft-delete profile
                     </button>
                   </div>
                 </div>
@@ -1596,9 +1752,6 @@ function OverviewCustomerTable({ rows, onManage }) {
           <tr key={c.id}>
             <td>
               <div className="customer-cell">
-                <div className={`customer-avatar ${c.status !== 'active' ? 'danger' : ''}`}>
-                  {c.name.split(' ').map(x => x[0]).slice(0, 2).join('')}
-                </div>
                 <div>
                   <b>{c.name}</b>
                   <small className="mono">{c.accountNumber}</small>
@@ -1633,7 +1786,7 @@ function OverviewCustomerTable({ rows, onManage }) {
 function FullCustomerTable({ rows, onManage, onIssue }) {
   return (
     <div className="table-wrap">
-      <table>
+      <table className="customer-full-table">
         <thead>
           <tr>
             <th>CUSTOMER</th>
@@ -1650,9 +1803,6 @@ function FullCustomerTable({ rows, onManage, onIssue }) {
             <tr key={c.id}>
               <td>
                 <div className="customer-cell">
-                  <div className={`customer-avatar ${c.status !== 'active' ? 'danger' : ''}`}>
-                    {c.name.split(' ').map(x => x[0]).slice(0, 2).join('')}
-                  </div>
                   <div>
                     <b>{c.name}</b>
                     <small>{c.phone || c.email || 'Customer profile'}</small>

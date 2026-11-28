@@ -13,6 +13,13 @@ table.compact th,table.compact td{padding:11px 12px;white-space:normal}
 table.compact .customer-cell b{font-size:11px}
 table.compact .customer-cell small{font-size:9px}
 
+/* Full customer table without horizontal slider / scrollbar */
+table.customer-full-table{min-width:0 !important;width:100% !important;table-layout:auto}
+table.customer-full-table th,table.customer-full-table td{padding:11px 10px !important;white-space:normal !important}
+table.customer-full-table .mono{white-space:nowrap !important}
+table.customer-full-table .actions-group{white-space:nowrap !important}
+table.customer-full-table .badge,table.customer-full-table .status-pill{white-space:nowrap !important}
+
 /* NFC Station */
 .nfc-station{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr);gap:17px;margin-bottom:20px}
 .nfc-card-preview{background:linear-gradient(135deg,#172554,#1e3a8a);border-radius:16px;color:#fff;padding:24px;position:relative;overflow:hidden;box-shadow:0 12px 35px #17255433}

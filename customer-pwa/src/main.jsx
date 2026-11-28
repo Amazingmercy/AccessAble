@@ -426,6 +426,45 @@ function App() {
       return;
     }
 
+    // Try server-side AI dialog endpoint for full English & Nigerian Pidgin support
+    if (session) {
+      try {
+        const dialogRes = await api('/api/me/ai/dialog', {
+          method: 'POST',
+          body: JSON.stringify({ text: raw, dialogState: dialog.current })
+        });
+
+        if (dialogRes && dialogRes.reply) {
+          dialog.current = dialogRes.nextState || { step: 'idle' };
+
+          if (dialogRes.executionResult) {
+            setBalance(dialogRes.executionResult.balance);
+            setLatestReceipt({
+              reference: dialogRes.executionResult.reference,
+              beneficiaryName: dialogRes.executionResult.beneficiary?.nickname || 'Beneficiary',
+              accountHolderName: dialogRes.executionResult.beneficiary?.accountHolderName,
+              accountNumber: dialogRes.executionResult.beneficiary?.accountNumber,
+              bankName: dialogRes.executionResult.beneficiary?.bankName,
+              amount: dialogRes.executionResult.formattedAmount,
+              balance: dialogRes.executionResult.formattedBalance,
+              date: new Date().toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })
+            });
+
+            // Refresh transactions
+            fetch(API + '/api/me/transactions', { headers: { Authorization: 'Bearer ' + session } })
+              .then(r => r.json())
+              .then(t => setTransactions(Array.isArray(t) ? t : []))
+              .catch(() => {});
+          }
+
+          say(dialogRes.reply, dialogRes.requiresListen !== false);
+          return;
+        }
+      } catch (err) {
+        console.warn('Backend AI dialog fallback to client dialogue:', err);
+      }
+    }
+
     // Global cancellation (English and Pidgin)
     if (/\b(cancel|stop|never mind|abort|go back|forget it|leave am|no send am|abeg stop|stop am|forget am|no do am)\b/.test(text)) {
       dialog.current = { step: 'idle', beneficiary: null, amount: null };
@@ -645,10 +684,13 @@ function App() {
 
   return (
     <div className={`customer-app ${highContrast ? 'high-contrast' : ''} text-size-${textSize}`}>
+      <a href="#main-content" className="skip-link">Skip to main content</a>
+
       {/* Screen reader live region */}
       <div
         role="status"
         aria-live="polite"
+        aria-atomic="true"
         style={{ position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden', clip: 'rect(0,0,0,0)', border: 0 }}
       >
         {message}
@@ -700,7 +742,7 @@ function App() {
         </div>
       </header>
 
-      <main className="customer-main">
+      <main className="customer-main" id="main-content">
         {phase === 'loading' ? (
           <div className="center-state">
             <LoaderCircle className="spin" size={24} />

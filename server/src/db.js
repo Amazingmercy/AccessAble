@@ -28,6 +28,7 @@ export async function initDb() {
       balance INTEGER NOT NULL DEFAULT 0,
       activation_token TEXT UNIQUE NOT NULL,
       status TEXT NOT NULL DEFAULT 'active',
+      deleted_at TEXT,
       created_at TEXT NOT NULL
     );
 
@@ -39,6 +40,7 @@ export async function initDb() {
       account_holder_name TEXT,
       account_number TEXT NOT NULL,
       bank_name TEXT NOT NULL,
+      deleted_at TEXT,
       created_at TEXT
     );
 
@@ -55,11 +57,13 @@ export async function initDb() {
     CREATE TABLE IF NOT EXISTS transactions (
       id TEXT PRIMARY KEY,
       reference TEXT,
+      idempotency_key TEXT,
       customer_id TEXT NOT NULL,
       type TEXT NOT NULL,
       description TEXT NOT NULL,
       amount INTEGER NOT NULL,
       status TEXT NOT NULL,
+      channel TEXT DEFAULT 'voice_pwa',
       created_at TEXT NOT NULL
     );
 
@@ -73,7 +77,33 @@ export async function initDb() {
       preferred_interaction_mode TEXT NOT NULL DEFAULT 'voice_first',
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id TEXT PRIMARY KEY,
+      actor_type TEXT NOT NULL,
+      actor_id TEXT NOT NULL,
+      action TEXT NOT NULL,
+      details TEXT,
+      ip_address TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS activation_tokens (
+      id TEXT PRIMARY KEY,
+      token TEXT UNIQUE NOT NULL,
+      customer_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL
+    );
   `);
+
+  // Migrate customers columns if missing
+  const cCols = query("PRAGMA table_info(customers)").map(c => c.name);
+  if (!cCols.includes("deleted_at")) {
+    db.run("ALTER TABLE customers ADD COLUMN deleted_at TEXT");
+  }
 
   // Migrate beneficiaries columns if missing
   const bCols = query("PRAGMA table_info(beneficiaries)").map(c => c.name);
@@ -89,6 +119,9 @@ export async function initDb() {
     db.run("ALTER TABLE beneficiaries ADD COLUMN created_at TEXT");
     db.run("UPDATE beneficiaries SET created_at = datetime('now') WHERE created_at IS NULL");
   }
+  if (!bCols.includes("deleted_at")) {
+    db.run("ALTER TABLE beneficiaries ADD COLUMN deleted_at TEXT");
+  }
 
   // Migrate transactions columns if missing
   const tCols = query("PRAGMA table_info(transactions)").map(c => c.name);
@@ -100,10 +133,16 @@ export async function initDb() {
       db.run("UPDATE transactions SET reference = ? WHERE id = ?", [ref, t.id]);
     }
   }
+  if (!tCols.includes("idempotency_key")) {
+    db.run("ALTER TABLE transactions ADD COLUMN idempotency_key TEXT");
+  }
+  if (!tCols.includes("channel")) {
+    db.run("ALTER TABLE transactions ADD COLUMN channel TEXT DEFAULT 'voice_pwa'");
+  }
 
   // Migrate credentials columns if missing
-  const cCols = query("PRAGMA table_info(credentials)").map(c => c.name);
-  if (!cCols.includes("created_at")) {
+  const crCols = query("PRAGMA table_info(credentials)").map(c => c.name);
+  if (!crCols.includes("created_at")) {
     db.run("ALTER TABLE credentials ADD COLUMN created_at TEXT");
     db.run("UPDATE credentials SET created_at = datetime('now') WHERE created_at IS NULL");
   }
@@ -128,11 +167,11 @@ export async function initDb() {
     b.free();
 
     const t = db.prepare(`INSERT INTO transactions
-      (id,reference,customer_id,type,description,amount,status,created_at)
-      VALUES (?,?,?,?,?,?,?,?)`);
-    t.run(["t1","TXN-EMEK-001","c_emeka","credit","Salary payment",4500000,"successful",new Date(Date.now()-86400000).toISOString()]);
-    t.run(["t2","TXN-EMEK-002","c_emeka","debit","Groceries transfer to Mama",325000,"successful",new Date(Date.now()-172800000).toISOString()]);
-    t.run(["t3","TXN-JOHN-001","c_john","credit","Transfer received",1200000,"successful",new Date(Date.now()-259200000).toISOString()]);
+      (id,reference,customer_id,type,description,amount,status,channel,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?)`);
+    t.run(["t1","TXN-EMEK-001","c_emeka","credit","Salary payment",4500000,"successful","core_banking",new Date(Date.now()-86400000).toISOString()]);
+    t.run(["t2","TXN-EMEK-002","c_emeka","debit","Groceries transfer to Mama",325000,"successful","voice_pwa",new Date(Date.now()-172800000).toISOString()]);
+    t.run(["t3","TXN-JOHN-001","c_john","credit","Transfer received",1200000,"successful","core_banking",new Date(Date.now()-259200000).toISOString()]);
     t.free();
   }
 
@@ -145,6 +184,20 @@ export async function initDb() {
         (customer_id, voice_guidance, speech_rate, text_size, high_contrast, screen_reader, preferred_interaction_mode, updated_at)
         VALUES (?, 1, 1.0, 'normal', 0, 1, 'voice_first', ?)`,
         [c.id, new Date().toISOString()]
+      );
+    }
+  }
+
+  // Seed activation_tokens table with customer tokens if empty
+  for (const c of query("SELECT id, activation_token, created_at FROM customers")) {
+    const existing = one("SELECT id FROM activation_tokens WHERE token = ?", [c.activation_token]);
+    if (!existing) {
+      // 30 days expiry for demo seeds
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      db.run(
+        `INSERT INTO activation_tokens (id, token, customer_id, status, expires_at, created_at)
+         VALUES (?, ?, ?, 'active', ?, ?)`,
+        ["tok_" + Math.random().toString(36).substring(2, 10), c.activation_token, c.id, expiresAt, c.created_at || new Date().toISOString()]
       );
     }
   }
