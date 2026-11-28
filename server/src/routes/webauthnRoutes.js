@@ -79,7 +79,7 @@ router.post("/webauthn/register/options", async (req, res) => {
       userDisplayName: c.name,
       userID: new TextEncoder().encode(c.id),
       attestationType: "none",
-      excludeCredentials: existing,
+      excludeCredentials: [],
       authenticatorSelection: {
         authenticatorAttachment: "platform",
         residentKey: "preferred",

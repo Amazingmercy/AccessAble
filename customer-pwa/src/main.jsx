@@ -193,7 +193,10 @@ function App() {
       await enterApp(result);
     } catch (e) {
       console.warn('Biometric auth error:', e);
-      speak('Biometric verification was not completed. Tap Verify with this device to try again.', false);
+      speak('No passkey found on this phone yet. Tap Register this phone to set up your fingerprint.', false);
+      setHasPasskey(false);
+      setPhase('enroll');
+      setMessage("No passkey was found on this phone yet. Tap below to register your fingerprint.");
     } finally {
       setBusy(false);
     }
